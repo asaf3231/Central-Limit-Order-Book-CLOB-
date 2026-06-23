@@ -13,6 +13,7 @@ together (CLAUDE.md §0 / §9).
 from __future__ import annotations
 
 import decimal
+import re
 
 # --- market / feed identity ---
 SYMBOL = "BTCUSDT"                     # the tracked spot pair (most-liquid default; a config value, not graded)
@@ -64,11 +65,26 @@ WIRE_SNAPSHOT_ASKS = "asks"           # snapshot asks
 EVENT_TYPE_DEPTH_UPDATE = "depthUpdate"
 
 
+_SYMBOL_RE = re.compile(r"^[A-Za-z0-9]{1,20}$")
+
+
+def validate_symbol(symbol: str) -> str:
+    """Reject anything but 1-20 alphanumerics before it reaches a URL or a file path.
+
+    A symbol flows into both the live request URL and the committed-capture filename, so an unvalidated
+    value could alter a request or path-traverse when loading a fixture (e.g. ``../``). This is the single
+    chokepoint that prevents both (security hardening, Stage 8).
+    """
+    if not _SYMBOL_RE.match(symbol):
+        raise ValueError(f"invalid symbol {symbol!r}: expected 1-20 alphanumeric characters")
+    return symbol
+
+
 def diff_stream_url(symbol: str = SYMBOL, stream: str = DIFF_DEPTH_STREAM) -> str:
     """Build the diff-depth WS URL for a symbol. Pure string construction — opens no connection."""
-    return f"{WS_BASE_URL}/{symbol.lower()}{stream}"
+    return f"{WS_BASE_URL}/{validate_symbol(symbol).lower()}{stream}"
 
 
 def depth_snapshot_url(symbol: str = SYMBOL, limit: int = DEPTH_SNAPSHOT_LIMIT) -> str:
     """Build the REST depth-snapshot URL for a symbol. Pure string construction — makes no request."""
-    return f"{REST_BASE_URL}{DEPTH_SNAPSHOT_PATH}?symbol={symbol}&limit={limit}"
+    return f"{REST_BASE_URL}{DEPTH_SNAPSHOT_PATH}?symbol={validate_symbol(symbol)}&limit={limit}"

@@ -89,6 +89,16 @@ guard for no benefit at this scope.
 rule (`SEC1`/`LEAK4`) is a **standing guard** (catches an accidental key), not a load-bearing requirement.
 If an authenticated endpoint is ever added (e.g. higher REST limits), its key comes from `os.environ`.
 
+### 2026-06-23 — Symbol validation guard  *(Stage 8 /security-review fix)*
+**Decision:** `config.validate_symbol` (alphanumeric, 1–20 chars) is enforced at every place a symbol
+becomes a URL or a file path: `diff_stream_url`, `depth_snapshot_url`, `ReplayFeed.from_fixtures`,
+`print_book.build_before_after`.
+**Reason:** The Stage-8 `/security-review` (PM-inline) found that `--symbol` flowed unvalidated into both
+the live request URL and the committed-capture filename — a crafted value could path-traverse (`../`) when
+loading a fixture or alter a request. Operator-only input (low severity), but a cheap one-chokepoint fix.
+**Impact:** A bad symbol raises `ValueError` (tested with `../../etc/passwd`, `BTC&limit=1`, etc.). No
+behavior change for valid symbols.
+
 ### 2026-06-23 — Additive observer hook on the Synchronizer  *(Stage 5 — surfaced, not buried)*
 **Decision:** Added an optional `observer: Observer = _NULL_OBSERVER` parameter + five no-op lifecycle
 hooks (`on_snapshot`/`on_applied`/`on_dropped`/`on_gap`/`on_resync`) to `clob/sync.py`, so `clob/monitor.py`
@@ -200,6 +210,15 @@ No open question blocks Stage 1.
 ## Verified facts
 *(populated as stages are PM-verified against running code, never from a handback's word)*
 
+- **2026-06-23 21:45 — Stage 8 verified (PM-run against live code):**
+  - **Suite: 61 passed, 0 failed** (`pytest -q`, offline); LEAK/PKG sub-suite 9 green; ENV4 holds after
+    the config change. `make test` + `make print` work from the venv (`PKG2`).
+  - **`LEAK1`** AST/grep: no Appendix-A price/qty literal or update-id (157/158/160) in `clob/`+`scripts/`.
+  - **`LEAK3`** no clock/random/network token on the pure path (config/events/book/sync/render).
+  - **`LEAK4`** regex secret-scan over the non-`.md` tracked set → zero hits; **`PKG3`** `.gitignore`
+    excludes `.env`/`.venv`/`REFERENCE`, keeps the capture + `.env.example`.
+  - **Security:** `validate_symbol` blocks `../../etc/passwd`, `BTC&limit=1`, spaces, slashes, empty, >20.
+
 - **2026-06-23 21:25 — Stage 6 verified (PM-run against live code):**
   - **Suite: 52 passed, 0 failed** (`pytest -q`, offline). 8 new render/print/replay tests (PRINT1–3, RUN1).
   - **`make print`** (run): a computed BEFORE/AFTER — the chosen update lifts top ask 62508.01 from
@@ -271,6 +290,19 @@ No open question blocks Stage 1.
 
 ## Stage handbacks
 *(appended by the executer per stage; the PM verifies independently before honoring)*
+
+### 2026-06-23 21:45 — Stage 8 handback (PM-executed inline)
+**What changed (written & test-verified):** `tests/test_leakage.py` (LEAK1–4, PKG1, PKG3 + the symbol
+guard); `config.validate_symbol` + its enforcement in the URL builders, `ReplayFeed.from_fixtures`, and
+`print_book`.
+**DoD:** `LEAK1`–`LEAK4` ✅, `PKG1`–`PKG3` ✅ — *written and test-verified* (Verified facts 21:45).
+**QA (run, not inspected):** **61 passed / 0 failed**; ENV4 holds; `make test`+`make print` from the venv.
+**Reviewer gate — `/security-review` (PM-inline):** small surface (public data, no secrets/PII, network in
+`feed.py` only, no eval/shell/SQL); **found & fixed** an operator-only path-traversal/injection via
+`--symbol` → added `validate_symbol` (decision logged) + a test.
+**Decisions:** symbol validation (above). **Deviations:** none. **Blockers:** none.
+**Next recommended action:** Stage 9 (live validation, gated) — Binance reachable, so run a short live
+track to confirm real tracking + that live uses the same sync/book path; capture evidence in NOTES.
 
 ### 2026-06-23 21:35 — Stage 7 handback (PM-executed inline)
 **What changed:** `docs/DESIGN.md` — the design document (deliverable a): architecture + module map; the

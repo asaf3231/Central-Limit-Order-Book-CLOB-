@@ -37,7 +37,7 @@ def build_before_after(
     fixtures_dir: Path = _FIXTURES_DIR,
     levels: int = config.PRINT_DEPTH_LEVELS,
 ) -> str:
-    sym = symbol.lower()
+    sym = config.validate_symbol(symbol).lower()
     meta = json.loads((fixtures_dir / f"{sym}.capture.meta.json").read_text())
     s0 = load_snapshot(fixtures_dir / f"{sym}.snapshot.json")
     diffs = load_diffs(fixtures_dir / f"{sym}.diffs.jsonl")

@@ -57,7 +57,7 @@ class ReplayFeed:
         fixtures_dir: Path = _FIXTURES_DIR,
         synthesize_gap: bool = False,
     ) -> "ReplayFeed":
-        sym = symbol.lower()
+        sym = config.validate_symbol(symbol).lower()
         drop_range = None
         if synthesize_gap:
             meta = json.loads((fixtures_dir / f"{sym}.capture.meta.json").read_text())

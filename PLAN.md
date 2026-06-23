@@ -51,7 +51,7 @@ Status values: ⬜ Not started · 🔄 In progress · 🟡 Awaiting verification
 | 5 | Monitoring & observability | `MON1`–`MON4` | — | ✅ Complete (PM-verified 2026-06-23 21:15) |
 | 6 | Before/after print + replay demo | `PRINT1`–`PRINT3`, `RUN1` | — | ✅ Complete (PM-verified 2026-06-23 21:25) |
 | 7 | Design document | `DOC1`–`DOC4` | — | ✅ Complete (PM-verified 2026-06-23 21:35) |
-| 8 | Anti-leakage & packaging | `LEAK1`–`LEAK4`, `PKG1`–`PKG3` | ✅ (security) | ⬜ Not started |
+| 8 | Anti-leakage & packaging | `LEAK1`–`LEAK4`, `PKG1`–`PKG3` | ✅ done | ✅ Complete (PM-verified 2026-06-23 21:45) |
 | 9 | Live validation (gated) | `LIVE1`–`LIVE3` | — | ⬜ Not started |
 
 **Reviewer-gate trigger (this project):** on any stage that touches a graded contract — a §9 named
@@ -201,9 +201,10 @@ clean from a fresh checkout and packages cleanly.
 **Inputs:** the working repo.
 **Outputs:** hardened code; `tests/test_leakage.py`; finalized `.gitignore`.
 **Definition of Done (QA: `LEAK1`–`LEAK4`, `PKG1`–`PKG3`):**
-- [ ] `LEAK1`–`LEAK4` — grep clean for Appendix-A literals in the engine/print, fabricated outputs, secrets, `now()`/`time()`/live-network on the deterministic path, absolute paths.
-- [ ] `PKG1`–`PKG3` — deps pinned; clean-checkout `make test` green + `make print` produces deliverable (d); `.gitignore` correct.
-**Status:** ⬜ Not started · **Reviewer gate:** ✅ **`/security-review`** (anti-leakage is the highest-leverage gate).
+- [x] `LEAK1`–`LEAK4` — AST/grep: no Appendix-A price/qty literals or update-ids (157/158/160) in `clob/`+`scripts/`; no literal book in the print/render code; no clock/random/network on the pure path (`config`/`events`/`book`/`sync`/`render`); no secret in the tracked set (regex over non-`.md` tracked files); OS-agnostic paths.
+- [x] `PKG1`–`PKG3` — every third-party import pinned (AST); `make test` green + `make print` produces deliverable (d) from the venv; `.gitignore` excludes `.env`/`.venv`/`REFERENCE`, keeps the capture + `.env.example` (proven by `git check-ignore`/`ls-files`).
+**Status:** ✅ **Complete — PM-verified 2026-06-23 21:45** (61 tests green). · **Reviewer gate:** ✅ **`/security-review`** (PM-inline): surface is small (public data, no secrets/PII, network confined to `feed.py`); **found & fixed** an operator-only path-traversal/injection — `--symbol` now validated (`validate_symbol`, alnum-only) at the URL + fixture-path chokepoints, with a test.
+**Next action:** Stage 9 (live validation, gated) — Binance is reachable, so attempt it.
 
 ---
 
