@@ -38,13 +38,26 @@ def make_snapshot(last_update_id: int, bids=(), asks=()) -> Snapshot:
     return Snapshot(last_update_id=last_update_id, bids=_levels(bids), asks=_levels(asks))
 
 
-def make_event(first_u: int, final_u: int, bids=(), asks=()) -> DiffEvent:
+def make_event(first_u: int, final_u: int, bids=(), asks=(), event_time: int = 1) -> DiffEvent:
     return DiffEvent(
         event_type="depthUpdate",
-        event_time=1,
+        event_time=event_time,
         symbol="BTCUSDT",
         first_update_id=first_u,
         final_update_id=final_u,
         bids=_levels(bids),
         asks=_levels(asks),
     )
+
+
+class StepClock:
+    """A deterministic clock: each call returns the current ms then advances by ``step_ms``."""
+
+    def __init__(self, start_ms: int = 0, step_ms: int = 0) -> None:
+        self._t = start_ms
+        self._step = step_ms
+
+    def __call__(self) -> int:
+        now = self._t
+        self._t += self._step
+        return now

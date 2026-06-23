@@ -48,7 +48,7 @@ Status values: ⬜ Not started · 🔄 In progress · 🟡 Awaiting verification
 | 2 | Order book core + wire parsing | `BOOK1`–`BOOK5`, `EVT1`–`EVT3` | ✅ done | ✅ Complete (PM-verified 2026-06-23 20:35) |
 | 3 | Synchronizer + gap recovery | `SYNC1`–`SYNC4`, `GAP1`–`GAP3` | ✅ done | ✅ Complete (PM-verified 2026-06-23 20:55) |
 | 4 | Feeds (replay + gated live) | `FEED1`–`FEED4`, `SEC2`, `ENV4` (full) | ✅ done | ✅ Complete (PM-verified 2026-06-23 21:05) |
-| 5 | Monitoring & observability | `MON1`–`MON4` | — | ⬜ Not started |
+| 5 | Monitoring & observability | `MON1`–`MON4` | — | ✅ Complete (PM-verified 2026-06-23 21:15) |
 | 6 | Before/after print + replay demo | `PRINT1`–`PRINT3`, `RUN1` | — | ⬜ Not started |
 | 7 | Design document | `DOC1`–`DOC4` | — | ⬜ Not started |
 | 8 | Anti-leakage & packaging | `LEAK1`–`LEAK4`, `PKG1`–`PKG3` | ✅ (security) | ⬜ Not started |
@@ -159,10 +159,11 @@ system tracks Binance correctly and detects desync/lag/crossed-book.
 **Inputs:** Stages 2–4; `frozen_clock`; the committed capture.
 **Outputs:** `clob/monitor.py`; `tests/test_monitor.py`.
 **Definition of Done (QA: `MON1`–`MON4`):**
-- [ ] `MON1` — feed-lag, resync count/rate, gap count, crossed-book count, throughput, book depth — each **computed** from real state, none hardcoded.
-- [ ] `MON2` — desync, lag `> MAX_FEED_LAG_MS`, resync-storm `> MAX_RESYNC_PER_MIN`, crossed book each raise a structured alarm with the offending value.
-- [ ] `MON3`/`MON4` — structured lifecycle logging to stdout; every metric reproducible under `frozen_clock` + the capture.
-**Status:** ⬜ Not started · **Reviewer gate:** — (PM's own QA suffices).
+- [x] `MON1` — feed-lag, gap/resync counts, throughput, book depth, best bid/ask, spread — each **computed** from the run/book (asserted `== sync.stats` / `== book.*`), none hardcoded.
+- [x] `MON2` — feed-lag `> MAX_FEED_LAG_MS` (value 6000 verified), resync-storm `> MAX_RESYNC_PER_MIN`, gap, and crossed-book each raise a structured `Anomaly` carrying the offending value.
+- [x] `MON3`/`MON4` — structured lifecycle logging (`snapshot_loaded`/`gap_detected`/`resync`/`anomaly` asserted via `caplog`); metrics + anomalies byte-identical across two runs under a fixed clock.
+**Status:** ✅ **Complete — PM-verified 2026-06-23 21:15** (44 tests green; ENV4 holds with `monitor`). · **Reviewer gate:** — (monitoring). **Note:** added an *additive, no-op-default* `observer` hook to `Synchronizer` (all 37 prior tests pass unchanged) — backward-compatible observability seam, not a §3.1 change (logged in NOTES).
+**Next action:** Stage 6 (before/after print + replay demo).
 
 ---
 

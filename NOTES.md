@@ -89,6 +89,18 @@ guard for no benefit at this scope.
 rule (`SEC1`/`LEAK4`) is a **standing guard** (catches an accidental key), not a load-bearing requirement.
 If an authenticated endpoint is ever added (e.g. higher REST limits), its key comes from `os.environ`.
 
+### 2026-06-23 — Additive observer hook on the Synchronizer  *(Stage 5 — surfaced, not buried)*
+**Decision:** Added an optional `observer: Observer = _NULL_OBSERVER` parameter + five no-op lifecycle
+hooks (`on_snapshot`/`on_applied`/`on_dropped`/`on_gap`/`on_resync`) to `clob/sync.py`, so `clob/monitor.py`
+can observe a run without the synchronizer depending on monitoring.
+**Reason:** The monitor needs per-event timing (lag) and apply/drop/gap/resync signals that aren't
+derivable from `SyncStats` alone. An observer seam is the clean, non-invasive way to wire it — far better
+than duplicating the §3.1 loop in the monitor (altitude).
+**Impact:** This *is* a change to the graded `Synchronizer` signature (CLAUDE.md §0), so it is surfaced
+here — but it is **additive and backward-compatible** (default no-op; all 37 pre-Stage-5 tests pass
+unchanged) and does **not** touch the §3.1 procedure, the resync rule, or any constant. Not a halt-worthy
+contract change.
+
 ### 2026-06-23 — Resync bound is CONSECUTIVE, not lifetime  *(Stage 3 /code-review fix)*
 **Decision:** `RESYNC_MAX_RETRIES` bounds **consecutive** resyncs (re-fetches that make no progress); a
 successful event apply **resets** the counter. `stats.resyncs` still counts the lifetime total (a
@@ -188,6 +200,15 @@ No open question blocks Stage 1.
 ## Verified facts
 *(populated as stages are PM-verified against running code, never from a handback's word)*
 
+- **2026-06-23 21:15 — Stage 5 verified (PM-run against live code):**
+  - **Suite: 44 passed, 0 failed** (`pytest -q`, offline). 7 new monitor tests (MON1–4). The additive
+    `observer` hook left all 37 prior tests green (no behavior change).
+  - **`MON1`** metrics asserted equal to `sync.stats` / `book.*` (computed, not hardcoded); throughput > 0.
+  - **`MON2`** anomalies fire with the offending value (feed_lag value == 6000; crossed_book; gap;
+    resync_storm). **`MON3`** `caplog` shows `snapshot_loaded`/`gap_detected`/`resync`/`anomaly`.
+    **`MON4`** metrics + anomalies byte-identical across two fixed-clock runs.
+  - **`ENV4`** (config+events+book+sync+feed+monitor) import-safe from an empty cwd.
+
 - **2026-06-23 21:05 — Stage 4 verified (PM-run against live code):**
   - **Suite: 37 passed, 0 failed** (`pytest -q`, offline). 7 new feed tests (FEED1–4, SEC2, ENV4).
   - **`FEED4`/`SEC2`** enforced at the AST level: `httpx`/`websockets` appear **only** in `clob/feed.py`;
@@ -241,6 +262,19 @@ No open question blocks Stage 1.
 
 ## Stage handbacks
 *(appended by the executer per stage; the PM verifies independently before honoring)*
+
+### 2026-06-23 21:15 — Stage 5 handback (PM-executed inline)
+**What changed (written & test-verified):** `clob/monitor.py` — `Monitor` (Observer impl) computing
+`Metrics` + structured `Anomaly`s + structured logging, clock-injected; additive `Observer` hook on
+`clob/sync.py` (no-op default); `tests/test_monitor.py`; `StepClock` + `event_time` knob in `tests/fakes.py`.
+**DoD:** `MON1`–`MON4` ✅ — *written and test-verified* (Verified facts 21:15).
+**QA (run, not inspected):** **44 passed / 0 failed**; ENV4 holds with `monitor`.
+**Decisions:** additive Synchronizer `observer` hook (surfaced in the decisions log — backward-compatible,
+not a §3.1 change). Feed-lag is primarily a *live* signal; in replay it reflects the injected clock.
+**Deviations:** none.
+**Blockers / risks:** none.
+**Next recommended action:** Stage 6 — `clob/render.py` + `scripts/print_book.py` + `scripts/replay.py`
+(the before/after print + one-command demo, computed over the capture).
 
 ### 2026-06-23 21:05 — Stage 4 handback (PM-executed inline)
 **What changed (written & test-verified):** `clob/feed.py` — `ReplayFeed` (committed capture; serves

@@ -32,6 +32,33 @@ class Feed(Protocol):
     def events(self) -> Iterable[DiffEvent]: ...
 
 
+class Observer(Protocol):
+    """Optional lifecycle hooks for observability (impl: `clob.monitor.Monitor`, Stage 5).
+
+    Additive and side-effect-free to the synchronizer — the default is a no-op, so the §3.1 logic and
+    every existing test are unaffected. The synchronizer never depends on what an observer does.
+    """
+
+    def on_snapshot(self, snapshot: "Snapshot", book) -> None: ...
+    def on_applied(self, event: "DiffEvent", book) -> None: ...
+    def on_dropped(self, event: "DiffEvent") -> None: ...
+    def on_gap(self, event: "DiffEvent", book) -> None: ...
+    def on_resync(self) -> None: ...
+
+
+class _NullObserver:
+    """The default observer: every hook is a no-op."""
+
+    def on_snapshot(self, snapshot, book): pass
+    def on_applied(self, event, book): pass
+    def on_dropped(self, event): pass
+    def on_gap(self, event, book): pass
+    def on_resync(self): pass
+
+
+_NULL_OBSERVER = _NullObserver()
+
+
 class ResyncLimitExceeded(RuntimeError):
     """Raised when resync attempts exceed ``RESYNC_MAX_RETRIES`` — the book cannot be kept consistent."""
 
@@ -49,9 +76,15 @@ class SyncStats:
 class Synchronizer:
     """Maintains a local `OrderBook` consistent with a `Feed`, recovering from gaps (CLAUDE.md §3.1)."""
 
-    def __init__(self, feed: Feed, max_resyncs: int = config.RESYNC_MAX_RETRIES) -> None:
+    def __init__(
+        self,
+        feed: Feed,
+        max_resyncs: int = config.RESYNC_MAX_RETRIES,
+        observer: Observer = _NULL_OBSERVER,
+    ) -> None:
         self._feed = feed
         self._max_resyncs = max_resyncs
+        self._observer = observer
         self.book = OrderBook()
         self.stats = SyncStats()
         self._awaiting_first = True          # True until the first event after a snapshot is applied
@@ -67,9 +100,11 @@ class Synchronizer:
 
     def _load_snapshot(self) -> None:
         """Fetch a snapshot and (re)initialize the book to it (CLAUDE.md §3.1 steps 2 / 7-resync)."""
-        self.book.apply_snapshot(self._feed.snapshot())
+        snapshot = self._feed.snapshot()
+        self.book.apply_snapshot(snapshot)
         self._awaiting_first = True
         self._prev_u = None
+        self._observer.on_snapshot(snapshot, self.book)
 
     def _process(self, event: DiffEvent) -> None:
         last = self.book.last_update_id
@@ -77,6 +112,7 @@ class Synchronizer:
             # Step 4 — drop events fully covered by the snapshot (u <= lastUpdateId).
             if event.final_update_id <= last:
                 self.stats.dropped_stale += 1
+                self._observer.on_dropped(event)
                 return
             # Step 5 — the first applied event must satisfy U <= lastUpdateId+1 <= u. If U is already
             # past lastUpdateId+1, the snapshot is too old (we missed events) → re-fetch (SYNC3).
@@ -89,6 +125,7 @@ class Synchronizer:
         # Synced — step 6/7: each event's U must equal prev_u + 1; a break is a gap (GAP1) → resync.
         if event.first_update_id != self._prev_u + 1:
             self.stats.gaps += 1
+            self._observer.on_gap(event, self.book)
             self._resync(event)
             return
         self._apply(event)
@@ -98,6 +135,7 @@ class Synchronizer:
         self._prev_u = event.final_update_id
         self.stats.applied += 1
         self._failed_resyncs = 0   # progress = recovery succeeded → reset the consecutive-resync guard
+        self._observer.on_applied(event, self.book)
 
     def _resync(self, trigger: DiffEvent) -> None:
         """Re-initialize from a fresh snapshot and re-evaluate the triggering event (GAP2; bounded).
@@ -108,6 +146,7 @@ class Synchronizer:
         """
         self.stats.resyncs += 1
         self._failed_resyncs += 1
+        self._observer.on_resync()
         if self._failed_resyncs > self._max_resyncs:
             raise ResyncLimitExceeded(
                 f"exceeded {self._max_resyncs} consecutive resyncs — cannot keep the local book consistent"
