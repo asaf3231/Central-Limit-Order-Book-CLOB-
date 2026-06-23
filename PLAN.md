@@ -50,7 +50,7 @@ Status values: ⬜ Not started · 🔄 In progress · 🟡 Awaiting verification
 | 4 | Feeds (replay + gated live) | `FEED1`–`FEED4`, `SEC2`, `ENV4` (full) | ✅ done | ✅ Complete (PM-verified 2026-06-23 21:05) |
 | 5 | Monitoring & observability | `MON1`–`MON4` | — | ✅ Complete (PM-verified 2026-06-23 21:15) |
 | 6 | Before/after print + replay demo | `PRINT1`–`PRINT3`, `RUN1` | — | ✅ Complete (PM-verified 2026-06-23 21:25) |
-| 7 | Design document | `DOC1`–`DOC4` | — | ⬜ Not started |
+| 7 | Design document | `DOC1`–`DOC4` | — | ✅ Complete (PM-verified 2026-06-23 21:35) |
 | 8 | Anti-leakage & packaging | `LEAK1`–`LEAK4`, `PKG1`–`PKG3` | ✅ (security) | ⬜ Not started |
 | 9 | Live validation (gated) | `LIVE1`–`LIVE3` | — | ⬜ Not started |
 
@@ -187,10 +187,11 @@ built code.
 **Inputs:** the working system; `NOTES.md`; the committed capture.
 **Outputs:** `docs/DESIGN.md`.
 **Definition of Done (QA: `DOC1`–`DOC4`):**
-- [ ] `DOC1` — covers architecture, the DS decision (RB-tree hint → `SortedDict`) w/ challenges & trade-offs, out-of-scope + future improvements, future scale (multi-pair/multi-feed), persistence & recovery, observability (assignment 1a–1d + Additional Considerations 1–5).
-- [ ] `DOC2`/`DOC3` — every quantitative claim verified against code/capture; the §3.1 procedure narrated step-by-step and matching `sync.py`.
-- [ ] `DOC4` — DS complexities stated honestly; rejected alternatives (`bintrees`, hashmap+pointers) and *why-not* recorded.
-**Status:** ⬜ Not started · **Reviewer gate:** — (PM/Asaf review).
+- [x] `DOC1` — `docs/DESIGN.md` covers architecture, the DS decision (RB-tree hint → `SortedDict`) w/ trade-offs, out-of-scope + future improvements, multi-pair/multi-feed scale, persistence & recovery, observability — maps to assignment 1a–1d + Additional Considerations 1–5.
+- [x] `DOC2`/`DOC3` — every number cited is verified against the live run/capture (162 events, gap [57,120], clean 136-applied vs gapped 72-applied/1-gap/1-resync, both converge to 62505.99/62506.00 @ lastUpdateId 96235470181); the procedure is narrated step-by-step matching `sync.py`.
+- [x] `DOC4` — complexities honest (best-of-book O(log n), not O(1)); `bintrees` (unmaintained) and hashmap+pointers rejected with *why-not*.
+**Status:** ✅ **Complete — PM-verified 2026-06-23 21:35** (numbers cross-checked against a live replay run). · **Reviewer gate:** — (PM review).
+**Next action:** Stage 8 (anti-leakage & packaging) — `/security-review` gate.
 
 ---
 

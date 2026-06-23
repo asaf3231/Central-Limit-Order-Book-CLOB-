@@ -272,6 +272,19 @@ No open question blocks Stage 1.
 ## Stage handbacks
 *(appended by the executer per stage; the PM verifies independently before honoring)*
 
+### 2026-06-23 21:35 — Stage 7 handback (PM-executed inline)
+**What changed:** `docs/DESIGN.md` — the design document (deliverable a): architecture + module map; the
+graded DS decision (RB-tree hint → `SortedDict`, honest complexities, `bintrees`/hashmap rejected with
+why-not); the §3 sync/gap procedure step-by-step; efficiency; scalability (multi-pair multiplexer +
+symbol-routing guard); persistence & recovery (re-snapshot, bounded consecutive resync, lightweight vs
+durable trade-off); observability; assumptions; out-of-scope + prioritized future improvements; testing &
+reproducibility; a decisions summary. Maps to assignment 1a–1d + Additional Considerations 1–5.
+**DoD:** `DOC1`–`DOC4` ✅. **QA:** numbers cross-checked against a live replay run (clean 136-applied /
+gapped 72-applied,1-gap,1-resync; both converge to 62505.99/62506.00 @ lastUpdateId 96235470181); no
+unverified figure. No code changed → suite stays 52 green.
+**Decisions:** none new (the doc records prior decisions). **Deviations:** none. **Blockers:** none.
+**Next recommended action:** Stage 8 — anti-leakage & packaging; `/security-review` gate.
+
 ### 2026-06-23 21:25 — Stage 6 handback (PM-executed inline)
 **What changed (written & test-verified):** `clob/render.py` (pure aligned depth-table + before/after +
 event rendering); `scripts/print_book.py` (deliverable d — computes BEFORE/AFTER, picks a top-of-book-moving
