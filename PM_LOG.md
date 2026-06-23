@@ -241,6 +241,16 @@ Watch out for / open:
   committed snapshots + the gapped event stream (the real `ReplayFeed`/`BinanceFeed` land in Stage 4).
 - The committed gap math is exact (`last_dropped_u == S1.lastUpdateId`, `first_U_after_gap == S1+1`), so
   the resync first-event rule should hold cleanly — verify it does, don't assume.
-- Commit decision still pending (staged-on-disk only; no commit without Asaf's ask).
+
+---
+
+## 2026-06-23 20:42 — [CLOB] NOTE: git commit policy set (Asaf)
+
+Asaf set a standing policy: **commit to git after every completed stage from now on.** Resolved the prior
+"commit pending" open item. Encoded in `CLAUDE.md` §0 + the §11 completion checklist.
+- **Baseline committed:** `4eac3d1` "Stages 0-2: project spine, environment + capture, order book core"
+  on `main` (fresh local repo, no remote — committing to `main` directly; branch/PR flow only if a remote
+  is added). From Stage 3 onward: **one commit per PM-verified stage**, message ending with the
+  `Co-Authored-By: Claude Opus 4.8` trailer. Commit only (no push — no remote exists).
 
 ---

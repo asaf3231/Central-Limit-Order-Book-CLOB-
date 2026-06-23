@@ -44,6 +44,11 @@ graded contracts.
 If `PLAN.md`, `QA_checklist.md`, or `NOTES.md` is missing, do **not** implement. Draft the missing file
 and wait for Asaf to approve it.
 
+**Git commit policy (Asaf, 2026-06-23):** after a stage is PM-verified (its QA checks pass, run not
+inspected) and the spine is updated, the PM **commits that stage to git** — one commit per stage, on
+`main` (fresh local deliverable repo, no remote), message ending with the `Co-Authored-By` trailer. This
+is standing authorization to commit per stage; it is **not** authorization to push (no remote exists).
+
 ### 0.1 Reviewer gate
 On any stage that touches a graded contract (a §9 constant, the `Feed`/`OrderBook`/`Synchronizer`
 interface, the wire-field literals, the §3.1 sync/gap rule, or the import-safety contract), run the
@@ -437,6 +442,7 @@ EVENT_TYPE_DEPTH_UPDATE = "depthUpdate"
 - [ ] Offline suite still deterministic and green; `make print` still byte-identical.
 - [ ] `NOTES.md` updated with decisions, verified facts, and a handback.
 - [ ] `PLAN.md` status ready for PM review (PM marks ✅, not the executer).
+- [ ] **Stage committed to git** (one commit per verified stage, on `main`; `Co-Authored-By` trailer) — Asaf policy 2026-06-23.
 
 ---
 
