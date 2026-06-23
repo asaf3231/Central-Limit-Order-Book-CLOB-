@@ -188,6 +188,15 @@ No open question blocks Stage 1.
 ## Verified facts
 *(populated as stages are PM-verified against running code, never from a handback's word)*
 
+- **2026-06-23 21:05 — Stage 4 verified (PM-run against live code):**
+  - **Suite: 37 passed, 0 failed** (`pytest -q`, offline). 7 new feed tests (FEED1–4, SEC2, ENV4).
+  - **`FEED4`/`SEC2`** enforced at the AST level: `httpx`/`websockets` appear **only** in `clob/feed.py`;
+    the replay path constructs no live client even when `_get_http`/`_ensure_ws` are monkeypatched to raise.
+  - **`FEED1` swap:** `ReplayFeed.from_fixtures()` and a `FakeFeed` over the same S0/S1+diffs produce an
+    identical converged book through the same `Synchronizer`. `ReplayFeed` is deterministic across runs.
+  - **`ENV4`** (config+events+book+sync+feed) import-safe from an empty cwd; `BinanceFeed()` builds no
+    client/socket on construction.
+
 - **2026-06-23 20:55 — Stage 3 verified (PM-run against live code):**
   - **Suite: 30 passed, 0 failed** (`pytest -q`, offline, CPython 3.13.2). 9 new tests (SYNC1–4,
     GAP1–2 over `FakeFeed`; GAP3 on the committed capture; the consecutive-resync regression).
@@ -232,6 +241,22 @@ No open question blocks Stage 1.
 
 ## Stage handbacks
 *(appended by the executer per stage; the PM verifies independently before honoring)*
+
+### 2026-06-23 21:05 — Stage 4 handback (PM-executed inline)
+**What changed (written & test-verified):** `clob/feed.py` — `ReplayFeed` (committed capture; serves
+S0→S1; `from_fixtures()`) + `BinanceFeed` (live REST snapshot via `httpx` + diff WS via `websockets.sync`,
+lazy `_get_http`/`_ensure_ws`, gated, sole egress, backoff on re-fetch only); `tests/test_feed.py`.
+**DoD:** `FEED1`–`FEED4` ✅, `SEC2` ✅, `ENV4` (5-module scope) ✅ — *written and test-verified*.
+**QA (run, not inspected):** **37 passed / 0 failed**; AST test pins network libs to `feed.py` only;
+replay path spy-proven network-free; `BinanceFeed()` lazy.
+**Reviewer gate — `/code-review` (PM-inline):** 0 correctness bugs on the deterministic path.
+**Decisions / notes:** `httpx`/`websockets` lazy-imported *inside* `BinanceFeed` methods so the
+deterministic path never loads them. **Documented limitation (for `docs/DESIGN.md` future-improvements):**
+`BinanceFeed.events()` does not auto-reconnect on a WS drop — the assignment's resiliency requirement is
+*gap recovery* (covered by resync); WS reconnection is a production-hardening item, out of scope here.
+**Deviations:** none.
+**Blockers / risks:** none. (Live path exercised for real in Stage 9, gated.)
+**Next recommended action:** Stage 5 — `clob/monitor.py` (metrics + structured logging + anomaly alarms).
 
 ### 2026-06-23 20:55 — Stage 3 handback (PM-executed inline)
 **What changed (written & test-verified):** `clob/sync.py` — the `Synchronizer` (the §3.1 procedure:

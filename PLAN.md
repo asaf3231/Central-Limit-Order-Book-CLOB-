@@ -47,7 +47,7 @@ Status values: ⬜ Not started · 🔄 In progress · 🟡 Awaiting verification
 | 1 | Environment, config & committed capture | `ENV1`–`ENV4`, `SEC1`, `EVT1`, `PKG1`, `PKG3` | — | ✅ Complete (PM-verified 2026-06-23 20:20) |
 | 2 | Order book core + wire parsing | `BOOK1`–`BOOK5`, `EVT1`–`EVT3` | ✅ done | ✅ Complete (PM-verified 2026-06-23 20:35) |
 | 3 | Synchronizer + gap recovery | `SYNC1`–`SYNC4`, `GAP1`–`GAP3` | ✅ done | ✅ Complete (PM-verified 2026-06-23 20:55) |
-| 4 | Feeds (replay + gated live) | `FEED1`–`FEED4`, `SEC2`, `ENV4` (full) | ✅ | ⬜ Not started |
+| 4 | Feeds (replay + gated live) | `FEED1`–`FEED4`, `SEC2`, `ENV4` (full) | ✅ done | ✅ Complete (PM-verified 2026-06-23 21:05) |
 | 5 | Monitoring & observability | `MON1`–`MON4` | — | ⬜ Not started |
 | 6 | Before/after print + replay demo | `PRINT1`–`PRINT3`, `RUN1` | — | ⬜ Not started |
 | 7 | Design document | `DOC1`–`DOC4` | — | ⬜ Not started |
@@ -145,10 +145,11 @@ and `BinanceFeed` (live WS+REST, lazy, gated) — so live and replay share one s
 **Inputs:** Stages 2–3; `CLAUDE.md` §1.2/§6/§9; `FakeFeed`.
 **Outputs:** `clob/feed.py`; `tests/test_feed.py`.
 **Definition of Done (QA: `FEED1`–`FEED4`, `SEC2`, `ENV4` full):**
-- [ ] `FEED1`/`FEED2` — `Feed` interface; `ReplayFeed` deterministic over the capture; `Synchronizer` depends only on the interface (swap-proven with `FakeFeed`).
-- [ ] `FEED3`/`ENV4` — `BinanceFeed` client is lazy (`_get_live_client()`); full seven-module `ENV4` import-safety holds (live client `None` at import).
-- [ ] `FEED4`/`SEC2` — grep/AST: no WS/HTTP client constructed outside `clob/feed.py`; the default suite + `make print` open **no** connection (spy-proven); the live path is reachable only via `FEED_MODE_LIVE`/`make live`/`make capture`.
-**Status:** ⬜ Not started · **Reviewer gate:** ✅ (the `Feed` interface + the one-network-egress + import-safety contracts).
+- [x] `FEED1`/`FEED2` — `Feed` impls (`ReplayFeed`/`BinanceFeed`); `ReplayFeed` deterministic over the capture (serves S0→S1); `Synchronizer` swap-proven (ReplayFeed ≡ FakeFeed on the same data, identical book).
+- [x] `FEED3`/`ENV4` — `BinanceFeed` clients lazy (`_get_http`/`_ensure_ws`); constructing it opens nothing; package `ENV4` (config+events+book+sync+feed) import-safe from an empty cwd. *(render/monitor join the import set at Stages 5–6.)*
+- [x] `FEED4`/`SEC2` — AST test: `httpx`/`websockets` referenced **only** in `clob/feed.py`; the replay path is spy-proven to construct **no** live client (monkeypatch `_get_http`/`_ensure_ws` to raise → no call).
+**Status:** ✅ **Complete — PM-verified 2026-06-23 21:05** (37 tests green). · **Reviewer gate:** ✅ `/code-review` (PM-inline): 0 correctness bugs on the deterministic path; live WS auto-reconnect noted as a documented future-hardening item (gap recovery — the assignment's resiliency ask — is covered by resync).
+**Next action:** Stage 5 (monitoring & observability).
 
 ---
 

@@ -303,3 +303,18 @@ Watch out for / open:
 - `ReplayFeed` must serve S0 then S1 (the resync target) so live≡replay share one sync path (`LIVE3`).
 
 ---
+
+## 2026-06-23 21:00 — [CLOB] SESSION START (Stages 4→8 autonomous run-ahead)
+
+Cadence change: **Asaf authorized autonomous run-ahead** ("go, you don't need to ask me") — proceed
+through the remaining stages **without** stopping for go-ahead at each boundary, **keeping full
+methodology discipline**: QA run-not-inspected, `/code-review` on contract stages (4, 8) +
+`/security-review` (8), per-stage commit, PLAN/NOTES/PM_LOG updates each stage, numbers verified vs
+source. Halt only for a genuine decision/blocker/graded-contract change.
+
+Picking up: **Stage 0–3 ✅ (committed through `98c9607`).** Plan this session: Stage 4 (feeds) → 5
+(monitoring) → 6 (before/after print + replay demo) → 7 (design doc) → 8 (anti-leakage + packaging),
+each PM-verified + committed. Stage 9 (live) is gated; attempt it since Binance is reachable, else mark
+SKIPPED. Append a SESSION END/HANDOFF at the stop point.
+
+---
