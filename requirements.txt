@@ -1,0 +1,13 @@
+# Pinned dependencies (CLAUDE.md §1.1). A fresh venv must `pip install -r requirements.txt` cleanly.
+# Versions verified against the install on 2026-06-23 (Python 3.13.2). Every non-stdlib import is pinned
+# with `==` (QA `ENV2`/`PKG1`).
+
+# --- runtime: deterministic / replay path ---
+sortedcontainers==2.4.0   # the price-level data structure (SortedDict per side)
+
+# --- runtime: gated live path only (clob/feed.py live branch; scripts/live.py, scripts/capture_fixture.py) ---
+websockets==16.0          # live diff-depth WebSocket stream
+httpx==0.28.1             # live REST depth-snapshot fetch
+
+# --- dev: the deterministic offline suite ---
+pytest==9.1.1

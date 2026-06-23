@@ -1,0 +1,28 @@
+{
+  "_comment": "Real Binance public capture. The events in diffs.jsonl are PRISTINE (unedited). The gap is SYNTHESIZED at replay by dropping the disclosed index range below \u2014 it is never passed off as a naturally-occurring gap (CLAUDE.md \u00a74/\u00a75).",
+  "symbol": "BTCUSDT",
+  "captured_stream": "@depth@100ms",
+  "rest_endpoint": "https://api.binance.com/api/v3/depth?symbol=BTCUSDT&limit=5000",
+  "depth_limit": 5000,
+  "captured_at_utc": {
+    "start": "2026-06-23T17:02:51.024040+00:00",
+    "end": "2026-06-23T17:03:19.283339+00:00"
+  },
+  "event_count": 162,
+  "first_update_id_U": 96235458052,
+  "final_update_id_u": 96235470181,
+  "snapshot_S0_lastUpdateId": 96235458953,
+  "resync_snapshot_S1_lastUpdateId": 96235467469,
+  "first_applicable_index": 26,
+  "injected_gap": {
+    "drop_index_range": [
+      57,
+      120
+    ],
+    "drop_count": 64,
+    "last_applied_u_before_gap": 96235460457,
+    "last_dropped_u": 96235467469,
+    "first_U_after_gap": 96235467470,
+    "resync_target": "resync_snapshot (S1)"
+  }
+}

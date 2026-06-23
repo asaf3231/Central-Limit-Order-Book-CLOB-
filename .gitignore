@@ -1,0 +1,21 @@
+# --- Python / venv ---
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# --- secrets (none are required on any path; this is a standing guard — CLAUDE.md §1.2 / QA SEC1) ---
+.env
+.env.*
+!.env.example
+
+# --- OS / editor noise ---
+.DS_Store
+
+# --- raw / oversized live captures (the small committed capture under data/fixtures/ IS tracked) ---
+/captures/
+*.raw.jsonl
+
+# --- reference material from a different project: a quality bar only, never part of this deliverable ---
+REFERENCE/
