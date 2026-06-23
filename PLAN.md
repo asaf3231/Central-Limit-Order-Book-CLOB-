@@ -46,7 +46,7 @@ Status values: ⬜ Not started · 🔄 In progress · 🟡 Awaiting verification
 | 0 | Project setup & spine | meta (this file set) | — | ✅ Complete (green-lit 2026-06-23 20:05) |
 | 1 | Environment, config & committed capture | `ENV1`–`ENV4`, `SEC1`, `EVT1`, `PKG1`, `PKG3` | — | ✅ Complete (PM-verified 2026-06-23 20:20) |
 | 2 | Order book core + wire parsing | `BOOK1`–`BOOK5`, `EVT1`–`EVT3` | ✅ done | ✅ Complete (PM-verified 2026-06-23 20:35) |
-| 3 | Synchronizer + gap recovery | `SYNC1`–`SYNC4`, `GAP1`–`GAP3` | ✅ | ⬜ Not started |
+| 3 | Synchronizer + gap recovery | `SYNC1`–`SYNC4`, `GAP1`–`GAP3` | ✅ done | ✅ Complete (PM-verified 2026-06-23 20:55) |
 | 4 | Feeds (replay + gated live) | `FEED1`–`FEED4`, `SEC2`, `ENV4` (full) | ✅ | ⬜ Not started |
 | 5 | Monitoring & observability | `MON1`–`MON4` | — | ⬜ Not started |
 | 6 | Before/after print + replay demo | `PRINT1`–`PRINT3`, `RUN1` | — | ⬜ Not started |
@@ -130,11 +130,12 @@ crafted-gap capture.
 **Inputs:** Stage 2; `CLAUDE.md` §3.1; the committed capture (with the gap); `FakeFeed`.
 **Outputs:** `clob/sync.py`; `tests/test_sync.py`, `tests/test_gap_recovery.py`.
 **Definition of Done (QA: `SYNC1`–`SYNC4`, `GAP1`–`GAP3`):**
-- [ ] `SYNC1`–`SYNC3` — buffer-then-snapshot ordering; stale events (`u <= lastUpdateId`) dropped; first-event rule (`U <= lastUpdateId+1 <= u`); too-old snapshot → re-fetch.
-- [ ] `SYNC4` — in-order apply; `lastUpdateId` advances to each event's `u`; book matches an independent expected book over a clean `FakeFeed` sequence.
-- [ ] `GAP1`/`GAP2` — `U != prev_u+1` detected & flagged; resync re-initializes from a fresh snapshot, **bounded** by `RESYNC_MAX_RETRIES`, fails **loudly** if exhausted (no infinite silent loop).
-- [ ] `GAP3` — replaying the **committed capture** triggers exactly the expected resync at the meta-recorded gap index and converges to the **correct post-gap book** — computed, reproducible.
-**Status:** ⬜ Not started · **Reviewer gate:** ✅ (the §3.1 sync/gap rule — the graded correctness contract).
+- [x] `SYNC1`–`SYNC3` — buffer-then-snapshot ordering; stale events (`u <= lastUpdateId`) dropped; first-event rule (`U <= lastUpdateId+1 <= u`); too-old snapshot → re-fetch.
+- [x] `SYNC4` — in-order apply; `lastUpdateId` advances to each event's `u`; book matches an independent expected book over a clean `FakeFeed` sequence.
+- [x] `GAP1`/`GAP2` — `U != prev_u+1` detected & flagged; resync re-initializes from a fresh snapshot, **bounded** by `RESYNC_MAX_RETRIES` (now **consecutive**, reset on progress — review fix), fails **loudly** (`ResyncLimitExceeded`) if exhausted.
+- [x] `GAP3` — replaying the **committed capture** with the disclosed `[57,120]` gap triggers exactly **1 gap → 1 resync** to S1 and converges to the **correct post-gap book** (== independent `S1 + tail`; `applied=72, dropped_stale=26`), reproducible across runs.
+**Status:** ✅ **Complete — PM-verified 2026-06-23 20:55** (30 tests green; ENV4 sync-scope import-safe; deterministic double-run identical; converged book is a sane market — best_bid 62505.99 < best_ask 62506.00). · **Reviewer gate:** ✅ `/code-review` (PM-inline, high): found & fixed a real bug (consecutive-vs-lifetime resync bound) + locked it with a regression test.
+**Next action:** Stage 4 (feeds: replay + gated live) — on Asaf's go.
 
 ---
 
@@ -229,9 +230,10 @@ Do not mark a stage complete if its QA checks were only drafted but not run.
 ---
 
 ## Current project state
-- **Status:** **Stage 0 ✅ · Stage 1 ✅ · Stage 2 ✅ (PM-verified 2026-06-23 20:35).** Order book core
-  (`clob/book.py` — `SortedDict` per side) + the diff-event parser (`clob/events.py`) landed; **21 tests
-  green**; `/code-review` gate run (0 correctness bugs). Next is Stage 3 (the synchronizer + gap recovery).
+- **Status:** **Stage 0–3 ✅ (Stage 3 PM-verified 2026-06-23 20:55).** Synchronizer + gap recovery
+  (`clob/sync.py`, the §3.1 procedure + bounded resync) landed; **30 tests green**; `/code-review` caught
+  & fixed a real resync-bound bug. Gap recovery proven on the real capture (1 gap → 1 resync → converges
+  to S1+tail). Commits: `4eac3d1`, `aa0e9fa`, + Stage 3. Next is Stage 4 (feeds: replay + gated live).
 - **Status (Stage 1 detail):** Repo skeleton, pinned deps
   (Python 3.13.2 venv), `clob/config.py` + minimal `clob/events.py`, the **committed real `BTCUSDT`
   capture** (S0+S1 snapshots, 162 contiguous diff events, provenance meta with the disclosed gap
@@ -243,7 +245,7 @@ Do not mark a stage complete if its QA checks were only drafted but not run.
   outputs, no secrets, no determinism leak. Fixture schema extended with `resync_snapshot.json` (S1) for
   deterministic gap recovery (spine updated).
 - **Open questions:** none blocking. The three genesis forks ✅ resolved (`NOTES.md`).
-- **Next action:** Stage 3 (synchronizer + gap recovery) — `clob/sync.py` implementing the §3.1 procedure
-  over a `Feed`, proving gap recovery on the committed crafted-gap capture; DoD `SYNC1`–`SYNC4`,
-  `GAP1`–`GAP3`; **reviewer gate (`/code-review`)** — the graded correctness contract. Stop at the Stage-2
-  boundary until Asaf's go.
+- **Next action:** Stage 4 (feeds) — `clob/feed.py`: the `Feed` interface impls — `ReplayFeed` (committed
+  capture; serves S0 then S1; the deterministic default) and `BinanceFeed` (live WS+REST, lazy, gated, the
+  sole network egress; applies `RESYNC_BACKOFF_S` in its `snapshot()`); DoD `FEED1`–`FEED4`, `SEC2`,
+  full `ENV4`; **reviewer gate (`/code-review`)**. Stop at the Stage-3 boundary until Asaf's go.

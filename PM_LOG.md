@@ -254,3 +254,52 @@ Asaf set a standing policy: **commit to git after every completed stage from now
   `Co-Authored-By: Claude Opus 4.8` trailer. Commit only (no push — no remote exists).
 
 ---
+
+## 2026-06-23 20:45 — [CLOB] SESSION START (Stage 3)
+
+Picking up: **Stage 0–2 ✅ (committed `4eac3d1`, `aa0e9fa`); Asaf gave the go for Stage 3.** Begin
+**Stage 3 — synchronizer + gap recovery** (the graded heart). DoD `SYNC1`–`SYNC4`, `GAP1`–`GAP3`;
+reviewer gate `/code-review`; then commit per the new policy.
+
+Plan: write `clob/sync.py` — a PURE, feed-agnostic `Synchronizer` implementing the §3.1 procedure
+(buffer→snapshot→drop-stale `u<=L`→first-event rule `U<=L+1<=u`→apply-in-order advancing `lastUpdateId`→
+gap-detect `U!=prev_u+1`→**bounded resync** via `RESYNC_MAX_RETRIES`, fail loudly past it). Define the
+consumer-driven `Feed` Protocol here (impls in Stage 4). Test-first: `tests/test_sync.py` (SYNC1–4,
+GAP1–2 over a `FakeFeed`) + `tests/test_gap_recovery.py` (GAP3 — drop the disclosed `[57,120]` range from
+the committed capture, prove gap→resync-to-S1→converge to S1+tail, deterministic). Determinism note:
+**no `sleep`/backoff in the pure synchronizer** — `RESYNC_BACKOFF_S` belongs in the live feed (Stage 4).
+Run QA myself → `/code-review` → commit → report.
+
+---
+
+## 2026-06-23 20:55 — [CLOB] SESSION END / HANDOFF (Stage 3 complete)
+
+Did:
+- **Stage 3 ✅ PM-verified (run, not inspected).** `clob/sync.py` — the §3.1 procedure + bounded resync;
+  `Feed` Protocol; `FakeFeed`; SYNC1–4 / GAP1–3 tests. **30 tests green** (CPython 3.13.2). `ENV4`
+  (config+events+book+sync) import-safe; deterministic.
+- **Gap recovery proven on the REAL capture** (manual run, verified vs source): dropping the disclosed
+  `[57,120]` range → `applied=72, dropped_stale=26, gaps=1, resyncs=1`; converged book == independent
+  `S1 + tail`; best_bid 62505.99 < best_ask 62506.00, spread 0.01, not crossed, last_update_id == final u.
+- **`/code-review` (PM-inline, high) caught a real bug:** the resync bound was *lifetime* → fixed to
+  *consecutive* (reset on progress), so a long-lived feed isn't killed for recovering from many separate
+  gaps. Regression test added; decision logged in NOTES.
+- **Committed Stage 3** per the new policy (see hash below).
+
+Status now: **Stage 0–3 ✅.** Stopped at the Stage-3 boundary per Asaf's stage-by-stage cadence; reporting
+before Stage 4.
+
+Next PM should: on Asaf's go, run **Stage 4 — feeds** (`clob/feed.py`): `ReplayFeed` (reads the committed
+capture; serves S0 then S1 on successive `snapshot()` calls; deterministic default) + `BinanceFeed` (live
+WS via `websockets` + REST snapshot via `httpx`, **lazy** `_get_live_client()`, gated, the **sole network
+egress**, applies `RESYNC_BACKOFF_S` in `snapshot()`). DoD `FEED1`–`FEED4`, `SEC2`, full seven-module
+`ENV4`; `/code-review` gate (the `Feed` interface + one-egress + import-safety contracts).
+
+Watch out for / open:
+- **`SEC2`/`FEED4`**: prove (spy/monkeypatch) the default suite + any replay path construct **no** live
+  client and open **no** connection; grep that no WS/HTTP client is built outside `clob/feed.py`.
+- **Import-safety**: importing `clob.feed` must NOT construct the WS/HTTP client (`websockets`/`httpx`
+  imported at module top is fine; the *client/connection* is lazy). Re-prove full `ENV4` (7 modules).
+- `ReplayFeed` must serve S0 then S1 (the resync target) so live≡replay share one sync path (`LIVE3`).
+
+---

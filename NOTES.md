@@ -89,6 +89,20 @@ guard for no benefit at this scope.
 rule (`SEC1`/`LEAK4`) is a **standing guard** (catches an accidental key), not a load-bearing requirement.
 If an authenticated endpoint is ever added (e.g. higher REST limits), its key comes from `os.environ`.
 
+### 2026-06-23 — Resync bound is CONSECUTIVE, not lifetime  *(Stage 3 /code-review fix)*
+**Decision:** `RESYNC_MAX_RETRIES` bounds **consecutive** resyncs (re-fetches that make no progress); a
+successful event apply **resets** the counter. `stats.resyncs` still counts the lifetime total (a
+monitoring metric), but the *fail-loud* guard (`ResyncLimitExceeded`) trips only on consecutive failures.
+**Reason:** The Stage-3 `/code-review` caught that a lifetime cap would, on a long-running live feed,
+wrongly kill a perfectly healthy book after it had recovered from `RESYNC_MAX_RETRIES` separate gaps over
+its lifetime. The bound's actual purpose is to stop an **unrecoverable** storm (snapshot perpetually too
+old → resync → too old → …), which is a *consecutive*-failure condition. Resetting on progress is the
+correct semantics. Locked by a regression test (`test_separate_gaps_each_recover_without_exhausting_budget`,
+`max_resyncs=1`, two gaps, no raise).
+**Impact:** `clob/sync.py` tracks `_failed_resyncs` (reset in `_apply`); the bound compares against it.
+No constant changed. The pure synchronizer still has **no sleep** — `RESYNC_BACKOFF_S` is the live feed's
+job (Stage 4), preserving determinism.
+
 ### 2026-06-23 — Per-book symbol guard deferred to the multi-pair stage  *(Stage 2 /code-review finding)*
 **Decision:** `OrderBook` carries **no** symbol field, and `apply_event` does **not** assert
 `event.symbol`. The cross-symbol-corruption guard is **deferred** until multi-pair routing is actually
@@ -174,6 +188,19 @@ No open question blocks Stage 1.
 ## Verified facts
 *(populated as stages are PM-verified against running code, never from a handback's word)*
 
+- **2026-06-23 20:55 — Stage 3 verified (PM-run against live code):**
+  - **Suite: 30 passed, 0 failed** (`pytest -q`, offline, CPython 3.13.2). 9 new tests (SYNC1–4,
+    GAP1–2 over `FakeFeed`; GAP3 on the committed capture; the consecutive-resync regression).
+  - **`ENV4`** (config+events+book+sync) import-safe from an empty cwd. **Determinism:** the
+    gap-recovery test is byte-identical across two runs.
+  - **Gap recovery on the REAL capture (manual run, verified against source):** dropping the disclosed
+    `[57,120]` range yields `SyncStats(applied=72, dropped_stale=26, gaps=1, resyncs=1)`; the converged
+    book has `last_update_id = 96235470181` (== final `u`), **best_bid 62505.99 × 0.18371 < best_ask
+    62506.00 × 3.70296**, spread 0.01, not crossed, 5026 bid / 5016 ask levels — and equals an
+    independently computed `S1 + tail` book level-for-level.
+  - **`/code-review` (high):** found & fixed a real bug (resync bound was lifetime, should be consecutive)
+    + regression test; otherwise 0 correctness bugs.
+
 - **2026-06-23 20:35 — Stage 2 verified (PM-run against live code):**
   - **Suite: 21 passed, 0 failed** (`pytest -q`, offline, venv CPython 3.13.2). 12 new tests
     (BOOK1–BOOK5, snapshot application, EVT2/EVT3, committed-capture contiguity).
@@ -205,6 +232,27 @@ No open question blocks Stage 1.
 
 ## Stage handbacks
 *(appended by the executer per stage; the PM verifies independently before honoring)*
+
+### 2026-06-23 20:55 — Stage 3 handback (PM-executed inline)
+**What changed (written & test-verified):** `clob/sync.py` — the `Synchronizer` (the §3.1 procedure:
+drop-stale → first-event rule → in-order apply → gap-detect → **bounded consecutive resync**), the
+consumer-driven `Feed` Protocol, `ResyncLimitExceeded`, and `SyncStats` (applied/dropped/gaps/resyncs);
+`tests/fakes.py` (`FakeFeed` + builders); `tests/test_sync.py` (SYNC1–4, GAP1–2 + the consecutive-resync
+regression); `tests/test_gap_recovery.py` (GAP3 on the committed capture + a clean-replay sanity test).
+**DoD:** `SYNC1`–`SYNC4` ✅, `GAP1`–`GAP3` ✅ — *written and test-verified* (Verified facts 20:55).
+**QA (run, not inspected):** **30 passed / 0 failed**; `ENV4` (config+events+book+sync) import-safe;
+deterministic double-run identical; GAP3 converges to an independently-computed `S1 + tail` book.
+**Reviewer gate — `/code-review` (PM-inline, high):** **1 real bug found & fixed** — the resync bound was
+a *lifetime* total; corrected to *consecutive* (reset on progress) so a long-lived feed isn't killed for
+recovering from many separate gaps over time (decision logged above); regression test added. No other
+correctness issues across the 8 angles.
+**Decisions made:** consecutive-resync semantics (above); `RESYNC_BACKOFF_S` deferred to the live feed
+(Stage 4) to keep the synchronizer sleepless/deterministic.
+**Deviations:** none.
+**Blockers / risks:** none.
+**Next recommended action:** Stage 4 — `clob/feed.py`: `ReplayFeed` (committed capture; S0 then S1) +
+`BinanceFeed` (live WS+REST, lazy, gated, sole egress, applies the backoff); DoD `FEED1`–`FEED4`/`SEC2`/
+full `ENV4`; `/code-review` gate.
 
 ### 2026-06-23 20:35 — Stage 2 handback (PM-executed inline)
 **What changed (written & test-verified):** `clob/events.py` +`DiffEvent`/`parse_event`/`load_diffs`
