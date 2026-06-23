@@ -34,18 +34,40 @@ class ReplayFeed:
     live feed would hand back a *fresh* snapshot when the synchronizer resyncs. Never networks.
     """
 
-    def __init__(self, snapshot_path: Path, resync_snapshot_path: Path, diffs_path: Path) -> None:
+    def __init__(
+        self,
+        snapshot_path: Path,
+        resync_snapshot_path: Path,
+        diffs_path: Path,
+        drop_index_range: Optional[tuple[int, int]] = None,
+    ) -> None:
         self._snapshots: list[Snapshot] = [load_snapshot(snapshot_path), load_snapshot(resync_snapshot_path)]
-        self._diffs: list[DiffEvent] = load_diffs(diffs_path)
+        diffs = load_diffs(diffs_path)
+        if drop_index_range is not None:
+            # Synthesize the disclosed gap by dropping [g..m] from the pristine stream (CLAUDE.md §4).
+            g, m = drop_index_range
+            diffs = diffs[:g] + diffs[m + 1:]
+        self._diffs: list[DiffEvent] = diffs
         self._index = 0
 
     @classmethod
-    def from_fixtures(cls, symbol: str = config.SYMBOL, fixtures_dir: Path = _FIXTURES_DIR) -> "ReplayFeed":
+    def from_fixtures(
+        cls,
+        symbol: str = config.SYMBOL,
+        fixtures_dir: Path = _FIXTURES_DIR,
+        synthesize_gap: bool = False,
+    ) -> "ReplayFeed":
         sym = symbol.lower()
+        drop_range = None
+        if synthesize_gap:
+            meta = json.loads((fixtures_dir / f"{sym}.capture.meta.json").read_text())
+            g, m = meta["injected_gap"]["drop_index_range"]
+            drop_range = (g, m)
         return cls(
             fixtures_dir / f"{sym}.snapshot.json",
             fixtures_dir / f"{sym}.resync_snapshot.json",
             fixtures_dir / f"{sym}.diffs.jsonl",
+            drop_index_range=drop_range,
         )
 
     def snapshot(self) -> Snapshot:

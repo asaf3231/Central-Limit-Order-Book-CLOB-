@@ -49,7 +49,7 @@ Status values: ⬜ Not started · 🔄 In progress · 🟡 Awaiting verification
 | 3 | Synchronizer + gap recovery | `SYNC1`–`SYNC4`, `GAP1`–`GAP3` | ✅ done | ✅ Complete (PM-verified 2026-06-23 20:55) |
 | 4 | Feeds (replay + gated live) | `FEED1`–`FEED4`, `SEC2`, `ENV4` (full) | ✅ done | ✅ Complete (PM-verified 2026-06-23 21:05) |
 | 5 | Monitoring & observability | `MON1`–`MON4` | — | ✅ Complete (PM-verified 2026-06-23 21:15) |
-| 6 | Before/after print + replay demo | `PRINT1`–`PRINT3`, `RUN1` | — | ⬜ Not started |
+| 6 | Before/after print + replay demo | `PRINT1`–`PRINT3`, `RUN1` | — | ✅ Complete (PM-verified 2026-06-23 21:25) |
 | 7 | Design document | `DOC1`–`DOC4` | — | ⬜ Not started |
 | 8 | Anti-leakage & packaging | `LEAK1`–`LEAK4`, `PKG1`–`PKG3` | ✅ (security) | ⬜ Not started |
 | 9 | Live validation (gated) | `LIVE1`–`LIVE3` | — | ⬜ Not started |
@@ -173,9 +173,10 @@ the one-command replay demo, both **computed from the capture** and byte-identic
 **Inputs:** Stages 2–5; the committed capture.
 **Outputs:** `clob/render.py`, `scripts/print_book.py`, `scripts/replay.py`; `tests/test_render.py`.
 **Definition of Done (QA: `PRINT1`–`PRINT3`, `RUN1`):**
-- [ ] `PRINT1`/`PRINT2` — the print is rendered by `render.py` from `book.py` state (no hardcoded/Appendix-A book in the script); shows the book **before** and **after** a chosen update, `PRINT_DEPTH_LEVELS`/side, with `lastUpdateId` before/after and the event's `U`/`u`.
-- [ ] `PRINT3`/`RUN1` — `make print` byte-identical across runs; `make replay` runs the synchronizer over the full capture (incl. gap → resync) with no network, converging to the correct book + a run summary.
-**Status:** ⬜ Not started · **Reviewer gate:** — (PM's own QA suffices).
+- [x] `PRINT1`/`PRINT2` — rendered by `render.py` from `book.py` state (no Appendix-A literal in `print_book.py`/`render.py`, asserted); shows BEFORE + the update event (`U`/`u` + set levels) + AFTER, 10 levels/side, with `lastUpdateId` advancing.
+- [x] `PRINT3`/`RUN1` — `build_before_after()` byte-identical across runs; `make print` + `make replay` exit 0 (CLI subprocess); `make replay` synthesizes the disclosed gap → **applied=72, gaps=1, resyncs=1, converged (not crossed)**.
+**Status:** ✅ **Complete — PM-verified 2026-06-23 21:25** (52 tests green; full seven-module `ENV4` import-safe). · **Reviewer gate:** — (PM QA). Added a disclosed `synthesize_gap` option to `ReplayFeed` (drives the demo from the committed meta).
+**Next action:** Stage 7 (design document).
 
 ---
 

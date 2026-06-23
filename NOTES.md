@@ -200,6 +200,15 @@ No open question blocks Stage 1.
 ## Verified facts
 *(populated as stages are PM-verified against running code, never from a handback's word)*
 
+- **2026-06-23 21:25 — Stage 6 verified (PM-run against live code):**
+  - **Suite: 52 passed, 0 failed** (`pytest -q`, offline). 8 new render/print/replay tests (PRINT1–3, RUN1).
+  - **`make print`** (run): a computed BEFORE/AFTER — the chosen update lifts top ask 62508.01 from
+    1.01978000 → 1.67853000; `lastUpdateId` 96235459163 → 96235459176; no Appendix-A literal in the print
+    code (asserted). **`build_before_after()` byte-identical across calls** (`PRINT3`).
+  - **`make replay`** (run): synthesizes the disclosed gap → `applied=72, dropped_stale=26, gaps=1,
+    resyncs=1`; converged book best_bid 62505.99 < best_ask 62506.00, not crossed; "recovered from 1 gap".
+  - **Full `ENV4`** (config+events+book+sync+feed+monitor+render — all 7) import-safe from an empty cwd.
+
 - **2026-06-23 21:15 — Stage 5 verified (PM-run against live code):**
   - **Suite: 44 passed, 0 failed** (`pytest -q`, offline). 7 new monitor tests (MON1–4). The additive
     `observer` hook left all 37 prior tests green (no behavior change).
@@ -262,6 +271,21 @@ No open question blocks Stage 1.
 
 ## Stage handbacks
 *(appended by the executer per stage; the PM verifies independently before honoring)*
+
+### 2026-06-23 21:25 — Stage 6 handback (PM-executed inline)
+**What changed (written & test-verified):** `clob/render.py` (pure aligned depth-table + before/after +
+event rendering); `scripts/print_book.py` (deliverable d — computes BEFORE/AFTER, picks a top-of-book-moving
+update); `scripts/replay.py` (gap-recovery demo + run summary); `ReplayFeed.synthesize_gap` (disclosed,
+meta-driven); Makefile `print`/`replay` targets; `tests/test_render.py`.
+**DoD:** `PRINT1`–`PRINT3` ✅, `RUN1` ✅ — *written and test-verified* (Verified facts 21:25).
+**QA (run, not inspected):** **52 passed / 0 failed**; full seven-module `ENV4`; both CLIs exit 0.
+**Decisions:** the before/after update is chosen deterministically as the first applicable event (after
+≥10 history) that touches the visible top-N, so the change is visible. `make replay` synthesizes the
+disclosed gap by default (clean replay via `--clean`). Feed-lag alarm suppressed in the replay demo
+(historical data → lag is a live-only signal).
+**Deviations:** none.
+**Blockers / risks:** none.
+**Next recommended action:** Stage 7 — assemble `docs/DESIGN.md` from the verified spine.
 
 ### 2026-06-23 21:15 — Stage 5 handback (PM-executed inline)
 **What changed (written & test-verified):** `clob/monitor.py` — `Monitor` (Observer impl) computing
